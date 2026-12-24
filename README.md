@@ -35,6 +35,13 @@ No build and no install are needed.
 - UTF-8 text (a byte order mark is accepted).
 - Comma-separated values.
 
+## Look
+
+The call to action ("Choose CSV file") is orange; headings and the keyboard focus outline are blue. Colours and
+contrast are checked by `tests/App.Tests/PageStyleTests.cs`. Before sign-off a person runs two manual checks: the
+"style walk" (button look, hover, focus, disabled state, blue heading, in Chrome, Edge and Firefox) and the
+"accessibility check" (keyboard only use and a Lighthouse accessibility score of 100 on the start and errors states).
+
 ## Run the tests
 
 You need the .NET 8 SDK. No browser and no Node.js are needed.
