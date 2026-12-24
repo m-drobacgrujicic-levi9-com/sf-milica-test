@@ -1,0 +1,27 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9F7BF8E3-418F-4D0A-A077-E415A90CD64C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App.Tests", "tests\App.Tests\App.Tests.csproj", "{E6A42B58-46C1-4372-8BE0-B6E7886D55EC}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E6A42B58-46C1-4372-8BE0-B6E7886D55EC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E6A42B58-46C1-4372-8BE0-B6E7886D55EC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E6A42B58-46C1-4372-8BE0-B6E7886D55EC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E6A42B58-46C1-4372-8BE0-B6E7886D55EC}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{E6A42B58-46C1-4372-8BE0-B6E7886D55EC} = {9F7BF8E3-418F-4D0A-A077-E415A90CD64C}
+	EndGlobalSection
+EndGlobal
