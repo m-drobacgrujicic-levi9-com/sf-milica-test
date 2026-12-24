@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'">
+  <title>Invoice CSV checker</title>
+  <link rel="stylesheet" href="src/page.css">
+</head>
+<body>
+  <main>
+    <h1>Invoice CSV checker</h1>
+    <p>The file stays on this computer. It is checked in your browser and is never sent anywhere.</p>
+    <div class="chooser">
+      <div>
+        <input type="file" id="file-input" accept=".csv">
+        <label class="button" for="file-input">Choose CSV file</label>
+      </div>
+      <div id="drop-area" class="drop-area">Or drop a CSV file here</div>
+    </div>
+    <div id="result" aria-live="polite"></div>
+  </main>
+  <script src="src/invoice-validator.js"></script>
+  <script src="src/page.js"></script>
+</body>
+</html>
