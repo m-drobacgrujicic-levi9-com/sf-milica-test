@@ -20,8 +20,82 @@
   var REQUIRED_COLUMNS = ['invoice_number', 'vendor', 'date', 'net', 'vat', 'total'];
   var MAX_FILE_BYTES = 10485760;
 
+  var NUMBER_COLUMNS = ['net', 'vat', 'total'];
+  var NUMBER_PATTERN = /^-?\d+(\.\d+)?$/;
+
+  function requiredFieldErrors(row) {
+    return REQUIRED_COLUMNS.filter(function (col) { return row[col] === ''; }).map(function (col) {
+      return { rule: RULES[0], message: "Required field '" + col + "' is empty." };
+    });
+  }
+
+  function isLeapYear(y) {
+    return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  }
+
+  function isCalendarDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var year = Number(value.slice(0, 4));
+    var month = Number(value.slice(5, 7));
+    var day = Number(value.slice(8, 10));
+    if (month < 1 || month > 12) return false;
+    var days = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    return day >= 1 && day <= days;
+  }
+
+  function dateErrors(row) {
+    if (row.date === '' || isCalendarDate(row.date)) return [];
+    return [{ rule: RULES[2], message: "Date '" + row.date + "' is not a valid date in YYYY-MM-DD format." }];
+  }
+
+  function numericErrors(row) {
+    return NUMBER_COLUMNS.filter(function (col) {
+      return row[col] !== '' && !NUMBER_PATTERN.test(row[col]);
+    }).map(function (col) {
+      return { rule: RULES[3], message: "Value '" + row[col] + "' in column '" + col + "' is not a valid number." };
+    });
+  }
+
+  function decimalsOf(value) {
+    var dot = value.indexOf('.');
+    return dot < 0 ? 0 : value.length - dot - 1;
+  }
+
+  // A valid decimal string as a BigInt of (value * 10^decimals).
+  function scaled(value, decimals) {
+    var negative = value.charAt(0) === '-';
+    var parts = value.replace('-', '').split('.');
+    var frac = parts.length > 1 ? parts[1] : '';
+    while (frac.length < decimals) frac += '0';
+    var n = BigInt(parts[0] + frac);
+    return negative ? -n : n;
+  }
+
+  function formatScaled(n, decimals) {
+    var digits = (n < 0n ? -n : n).toString();
+    while (digits.length < decimals + 1) digits = '0' + digits;
+    var cut = digits.length - decimals;
+    return (n < 0n ? '-' : '') + digits.slice(0, cut) + '.' + digits.slice(cut);
+  }
+
+  function totalsErrors(row) {
+    var allValid = NUMBER_COLUMNS.every(function (col) { return NUMBER_PATTERN.test(row[col]); });
+    if (!allValid) return [];
+    var d = Math.max(2, decimalsOf(row.net), decimalsOf(row.vat), decimalsOf(row.total));
+    var sum = scaled(row.net, d) + scaled(row.vat, d);
+    var total = scaled(row.total, d);
+    var diff = sum > total ? sum - total : total - sum;
+    var allowed = 10n ** BigInt(d - 2);
+    if (diff <= allowed) return [];
+    return [{
+      rule: RULES[4],
+      message: 'net + vat = ' + formatScaled(sum, d) + ' but total is ' + formatScaled(total, d) +
+        ' (difference ' + formatScaled(diff, d) + ', allowed 0.01).'
+    }];
+  }
+
   // Per-row checks, in rule order. Each is function (row) -> array of { rule, message }.
-  var ROW_CHECKS = [];
+  var ROW_CHECKS = [requiredFieldErrors, dateErrors, numericErrors, totalsErrors];
 
   function checkFile(name, size) {
     if (!/\.csv$/i.test(name)) {
