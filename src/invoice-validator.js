@@ -94,8 +94,25 @@
     }];
   }
 
-  // Per-row checks, in rule order. Each is function (row) -> array of { rule, message }.
-  var ROW_CHECKS = [requiredFieldErrors, dateErrors, numericErrors, totalsErrors];
+  // Maps each non-empty trimmed invoice number (case-sensitive) to the row numbers that have it (A-08).
+  function rowsByInvoiceNumber(rows) {
+    var byNumber = Object.create(null);
+    rows.forEach(function (row) {
+      if (row.invoice_number === '') return;
+      (byNumber[row.invoice_number] = byNumber[row.invoice_number] || []).push(row.line);
+    });
+    return byNumber;
+  }
+
+  function duplicateErrors(row, byNumber) {
+    var others = (byNumber[row.invoice_number] || []).filter(function (line) { return line !== row.line; });
+    if (row.invoice_number === '' || others.length === 0) return [];
+    var where = others.length === 1 ? 'row ' + others[0] : 'rows ' + others.join(', ');
+    return [{ rule: RULES[1], message: "Invoice number '" + row.invoice_number + "' also appears in " + where + '.' }];
+  }
+
+  // Per-row checks, in rule order. Each is function (row, byNumber) -> array of { rule, message }.
+  var ROW_CHECKS = [requiredFieldErrors, duplicateErrors, dateErrors, numericErrors, totalsErrors];
 
   function checkFile(name, size) {
     if (!/\.csv$/i.test(name)) {
@@ -221,10 +238,11 @@
   // Errors sorted by row, then rule order; ties keep their original order.
   function checkRows(records, index) {
     var errors = [];
-    records.forEach(function (record) {
-      var row = rowOf(record, index);
+    var rows = records.map(function (record) { return rowOf(record, index); });
+    var byNumber = rowsByInvoiceNumber(rows);
+    rows.forEach(function (row) {
       ROW_CHECKS.forEach(function (check) {
-        check(row).forEach(function (e) {
+        check(row, byNumber).forEach(function (e) {
           errors.push({ row: row.line, invoiceNumber: row.invoice_number, rule: e.rule, message: e.message });
         });
       });
