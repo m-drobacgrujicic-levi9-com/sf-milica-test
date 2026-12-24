@@ -1,0 +1,172 @@
+using System.Text.RegularExpressions;
+
+namespace App.Tests;
+
+public class PageStyleTests
+{
+    private record Rule(string Selector, Dictionary<string, string> Declarations)
+    {
+        public string[] Selectors => Selector.Split(',').Select(x => x.Trim()).ToArray();
+        public string this[string name] => Declarations[name];
+    }
+
+    private static readonly string Css = Regex.Replace(
+        File.ReadAllText(RepoPaths.File("src", "page.css")), @"/\*.*?\*/", "", RegexOptions.Singleline);
+
+    private const string ReducedMotion = "@media (prefers-reduced-motion: reduce)";
+
+    private static (string Outside, string MediaBody) SplitReducedMotion()
+    {
+        var start = Css.IndexOf(ReducedMotion, StringComparison.Ordinal);
+        Assert.True(start >= 0, "reduced-motion block missing");
+        var open = Css.IndexOf('{', start);
+        var depth = 0;
+        var i = open;
+        do
+        {
+            depth += Css[i] == '{' ? 1 : Css[i] == '}' ? -1 : 0;
+            i++;
+        } while (depth > 0);
+        return (Css.Remove(start, i - start), Css.Substring(open + 1, i - open - 2));
+    }
+
+    private static List<Rule> ParseRules(string css) =>
+        Regex.Matches(css, @"([^{}@]+)\{([^{}]*)\}").Select(m => new Rule(
+            Regex.Replace(m.Groups[1].Value.Trim(), @"\s+", " "),
+            m.Groups[2].Value.Split(';', StringSplitOptions.RemoveEmptyEntries)
+                .Select(d => d.Split(':', 2)).Where(p => p.Length == 2)
+                .ToDictionary(p => p[0].Trim(), p => p[1].Trim()))).ToList();
+
+    private static readonly List<Rule> TopRules = ParseRules(SplitReducedMotion().Outside);
+
+    private static Rule RuleWith(params string[] selectors) =>
+        TopRules.Single(r => selectors.All(r.Selectors.Contains));
+
+    private static string Color(string selector, string property) =>
+        TopRules.Last(r => r.Selectors.Contains(selector) && r.Declarations.ContainsKey(property))[property];
+
+    private static double Luminance(string hex)
+    {
+        if (hex.Length == 4)
+        {
+            hex = "#" + string.Concat(hex.Skip(1).Select(c => $"{c}{c}"));
+        }
+        var rgb = Enumerable.Range(0, 3).Select(i => Convert.ToInt32(hex.Substring(1 + 2 * i, 2), 16) / 255.0)
+            .Select(c => c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4)).ToArray();
+        return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    }
+
+    private static double Contrast(string a, string b)
+    {
+        var (la, lb) = (Luminance(a), Luminance(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    [Fact]
+    public void AC01_shared_button_rule()
+    {
+        var rule = RuleWith("button", ".button");
+        Assert.Equal("0.5rem", rule["border-radius"]);
+        Assert.Equal("0.6rem 1.2rem", rule["padding"]);
+        Assert.Equal("2.75rem", rule["min-height"]);
+        Assert.Equal("600", rule["font-weight"]);
+        Assert.Equal("0", rule["border"]);
+        Assert.Equal("pointer", rule["cursor"]);
+        Assert.Equal("#b35900", rule["background"]);
+        Assert.Equal("#fff", rule["color"]);
+
+        var html = File.ReadAllText(RepoPaths.File("index.html"));
+        var buttons = Regex.Matches(html, @"<button\b[^>]*>|<[a-z]+\b[^>]*\bclass=""[^""]*\bbutton\b[^""]*""[^>]*>");
+        Assert.NotEmpty(buttons);
+        foreach (Match m in buttons)
+        {
+            var isButton = m.Value.StartsWith("<button");
+            Assert.True(isButton ? rule.Selectors.Contains("button") : rule.Selectors.Contains(".button"), m.Value);
+        }
+    }
+
+    [Fact]
+    public void AC02_hover_focus_disabled_rules()
+    {
+        var hover = RuleWith("button:hover", ".button:hover");
+        Assert.Equal("#8f4700", hover["background"]);
+        Assert.Equal("#fff", hover["color"]);
+
+        var focus = RuleWith("button:focus-visible", "input[type=\"file\"]:focus-visible + .button");
+        Assert.Equal("3px solid #0b4f9c", focus["outline"]);
+
+        var disabled = RuleWith("button:disabled", ".button[aria-disabled=\"true\"]",
+            "input[type=\"file\"]:disabled + .button");
+        Assert.Equal("not-allowed", disabled["cursor"]);
+        Assert.Equal("#d9d9d9", disabled["background"]);
+        Assert.Equal("#595959", disabled["color"]);
+
+        Assert.True(TopRules.IndexOf(disabled) > TopRules.IndexOf(hover), "disabled rule must come after hover rule");
+    }
+
+    public static IEnumerable<object[]> Pairs() => new[]
+    {
+        new object[] { "button", "button" },
+        new object[] { "button hover", "button:hover" },
+        new object[] { "button disabled", "button:disabled" },
+        new object[] { "h1", "h1" },
+        new object[] { "body", "body" },
+        new object[] { "th", "th" },
+        new object[] { "drop area dragging", ".drop-area.over" },
+        new object[] { "success", ".success" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Pairs))]
+    public void AC03_colour_pairs_reach_contrast(string name, string selector)
+    {
+        var page = Color("body", "background");
+        var (text, background) = selector switch
+        {
+            "h1" => (Color("h1", "color"), page),
+            "th" => (Color("body", "color"), Color("th", "background")),
+            ".drop-area.over" => (Color("body", "color"), Color(".drop-area.over", "background")),
+            ".success" => (Color(".success", "color"), page),
+            _ => (Color(selector, "color"), Color(selector, "background")),
+        };
+        Assert.True(Contrast(text, background) >= 4.5, $"{name}: {text} on {background} = {Contrast(text, background):F2}");
+    }
+
+    [Fact]
+    public void AC03_focus_outline_reaches_3_to_1()
+    {
+        var page = Color("body", "background");
+        foreach (var selector in new[] { ":focus-visible", "button:focus-visible" })
+        {
+            var colour = Regex.Match(Color(selector, "outline"), "#[0-9a-fA-F]{3,6}").Value;
+            Assert.True(Contrast(colour, page) >= 3.0, selector);
+        }
+    }
+
+    [Fact]
+    public void AC03_ratio_formula()
+    {
+        Assert.Equal(4.83, Math.Round(Contrast("#ffffff", "#b35900"), 2));
+        var lighter = Math.Round(Contrast("#ffffff", "#c25e00"), 2);
+        Assert.Equal(4.29, lighter);
+        Assert.True(lighter < 4.5);
+    }
+
+    [Fact]
+    public void AC07_reduced_motion()
+    {
+        var (outside, body) = SplitReducedMotion();
+        var inside = ParseRules(body).Single();
+        Assert.Contains("button", inside.Selectors);
+        Assert.Contains(".button", inside.Selectors);
+        Assert.Equal("none", inside["transition"]);
+
+        foreach (Match m in Regex.Matches(outside, @"transition\s*:\s*([^;}]+)"))
+        {
+            var ms = Regex.Matches(m.Groups[1].Value, @"(\d+(?:\.\d+)?)(ms|s)\b")
+                .Select(t => double.Parse(t.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)
+                    * (t.Groups[2].Value == "s" ? 1000 : 1));
+            Assert.All(ms, v => Assert.True(v <= 150, m.Value));
+        }
+    }
+}

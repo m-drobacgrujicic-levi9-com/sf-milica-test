@@ -72,4 +72,22 @@ public class SourceScanTests
             Assert.DoesNotMatch(new Regex(@"^\s*import\s", RegexOptions.Multiline), text);
         }
     }
+
+    [Fact]
+    public void AC05_csp_meta_tag_unchanged()
+    {
+        var html = File.ReadAllText(RepoPaths.File("index.html"));
+        Assert.Contains(
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'\">",
+            html);
+    }
+
+    [Fact]
+    public void AC05_css_loads_nothing()
+    {
+        var css = File.ReadAllText(RepoPaths.File("src", "page.css"));
+        Assert.DoesNotContain("@import", css, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("@font-face", css, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("url(", css, StringComparison.OrdinalIgnoreCase);
+    }
 }

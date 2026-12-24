@@ -2,20 +2,24 @@
 body { font-family: system-ui, Arial, sans-serif; color: #1a1a1a; background: #fff; margin: 0; line-height: 1.5; }
 main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
 .chooser { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
-.button { display: inline-block; padding: 0.6rem 1rem; background: #0b4f9c; color: #fff; border-radius: 4px; cursor: pointer; }
+button, .button { display: inline-block; padding: 0.6rem 1.2rem; min-height: 2.75rem; border: 0; border-radius: 0.5rem; font: inherit; font-weight: 600; background: #b35900; color: #fff; cursor: pointer; transition: background-color 150ms; }
+button:hover, .button:hover { background: #8f4700; color: #fff; }
+button:disabled, .button[aria-disabled="true"], input[type="file"]:disabled + .button { background: #d9d9d9; color: #595959; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { button, .button { transition: none; } }
+h1 { color: #0b4f9c; }
 input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
-input[type="file"]:focus-visible + .button { outline: 3px solid #b35900; outline-offset: 2px; }
+button:focus-visible, input[type="file"]:focus-visible + .button { outline: 3px solid #0b4f9c; outline-offset: 2px; }
 .chooser div:first-child { position: relative; }
 .drop-area { flex: 1 1 15rem; padding: 1.2rem; border: 2px dashed #555; border-radius: 4px; text-align: center; }
 .drop-area.over { background: #e6f0fb; border-color: #0b4f9c; }
-:focus-visible { outline: 3px solid #b35900; outline-offset: 2px; }
+:focus-visible { outline: 3px solid #0b4f9c; outline-offset: 2px; }
 #result { margin-top: 1.5rem; }
 .summary { margin: 0 0 1rem; padding-left: 1.2rem; }
 .success { color: #0b5d1e; font-weight: bold; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #767676; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-th { background: #eee; }
+th { background: #e6f0fb; }
 @media (max-width: 40rem) {
   th, td { padding: 0.3rem; font-size: 0.9rem; }
 }
