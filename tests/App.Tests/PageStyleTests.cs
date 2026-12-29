@@ -228,4 +228,25 @@ public class PageStyleTests
         Assert.Equal("3px solid #0b4f9c", focus["outline"]);
         Assert.Equal("2px", focus["outline-offset"]);
     }
+
+    [Fact]
+    public void AC08_tile_and_chip_colours()
+    {
+        foreach (var selector in new[] { ".tile", ".rule-chip" })
+        {
+            var rule = RuleWith(selector, selector == ".tile" ? ".rule-chip" : ".tile");
+            Assert.Equal("#fff", rule["background"]);
+            Assert.StartsWith("1px solid", rule["border"]);
+        }
+        Assert.Equal("#1a1a1a", Color(".tile-value", "color"));
+        Assert.Equal("#1a1a1a", Color(".rule-chip-count", "color"));
+        Assert.Equal("#0b5d1e", Color(".tile-valid .tile-value", "color"));
+        Assert.Equal("#b00020", Color(".tile-errors .tile-value", "color"));
+        Assert.Contains("flex-wrap: wrap", Css);
+        Assert.DoesNotContain(TopRules, r => r.Selectors.Contains(".summary"));
+        foreach (var colour in new[] { "#1a1a1a", "#0b5d1e", "#b00020" })
+        {
+            Assert.True(Contrast(colour, "#fff") >= 4.5, colour);
+        }
+    }
 }

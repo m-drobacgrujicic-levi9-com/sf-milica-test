@@ -20,7 +20,14 @@ button:focus-visible, input[type="file"]:focus-visible + .button { outline: 3px 
 .drop-area.over { background: #e6f0fb; border-color: #0b4f9c; }
 :focus-visible { outline: 3px solid #0b4f9c; outline-offset: 2px; }
 #result { margin-top: 1.5rem; }
-.summary { margin: 0 0 1rem; padding-left: 1.2rem; }
+.tiles, .rule-chips { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0 0 1rem; }
+.tile, .rule-chip { background: #fff; border: 1px solid #767676; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.tile { display: flex; flex-direction: column; min-width: 8rem; }
+.rule-chip { display: inline-flex; gap: 0.5rem; align-items: baseline; }
+.tile-value, .rule-chip-count { color: #1a1a1a; font-weight: 600; }
+.tile-value { font-size: 1.5rem; }
+.tile-valid .tile-value { color: #0b5d1e; }
+.tile-errors .tile-value { color: #b00020; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spinner { display: inline-block; width: 1.5rem; height: 1.5rem; border: 3px solid #e6f0fb; border-top-color: #0b4f9c; border-radius: 50%; animation: spin 0.8s linear infinite; }
 .message-error { display: flex; gap: 0.5rem; align-items: center; padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 600; color: #8a1c1c; background: #fdecea; border-left: 4px solid #8a1c1c; }
