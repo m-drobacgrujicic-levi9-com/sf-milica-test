@@ -15,20 +15,24 @@ public class PageStyleTests
 
     private const string ReducedMotion = "@media (prefers-reduced-motion: reduce)";
 
-    private static (string Outside, string MediaBody) SplitReducedMotion()
+    // Cuts the at-rule that starts with `header` out of css; returns the rest and the block body.
+    private static (string Outside, string Body) SplitAtRule(string css, string header)
     {
-        var start = Css.IndexOf(ReducedMotion, StringComparison.Ordinal);
-        Assert.True(start >= 0, "reduced-motion block missing");
-        var open = Css.IndexOf('{', start);
+        var start = css.IndexOf(header, StringComparison.Ordinal);
+        Assert.True(start >= 0, header + " block missing");
+        var open = css.IndexOf('{', start);
         var depth = 0;
         var i = open;
         do
         {
-            depth += Css[i] == '{' ? 1 : Css[i] == '}' ? -1 : 0;
+            depth += css[i] == '{' ? 1 : css[i] == '}' ? -1 : 0;
             i++;
         } while (depth > 0);
-        return (Css.Remove(start, i - start), Css.Substring(open + 1, i - open - 2));
+        return (css.Remove(start, i - start), css.Substring(open + 1, i - open - 2));
     }
+
+    private static (string Outside, string MediaBody) SplitReducedMotion() =>
+        SplitAtRule(SplitAtRule(Css, "@keyframes spin").Outside, ReducedMotion);
 
     private static List<Rule> ParseRules(string css) =>
         Regex.Matches(css, @"([^{}@]+)\{([^{}]*)\}").Select(m => new Rule(
@@ -113,7 +117,8 @@ public class PageStyleTests
         new object[] { "body", "body" },
         new object[] { "th", "th" },
         new object[] { "drop area dragging", ".drop-area.over" },
-        new object[] { "success", ".success" },
+        new object[] { "success banner", ".banner-success" },
+        new object[] { "error message", ".message-error" },
     };
 
     [Theory]
@@ -126,7 +131,6 @@ public class PageStyleTests
             "h1" => (Color("h1", "color"), page),
             "th" => (Color("body", "color"), Color("th", "background")),
             ".drop-area.over" => (Color("body", "color"), Color(".drop-area.over", "background")),
-            ".success" => (Color(".success", "color"), page),
             _ => (Color(selector, "color"), Color(selector, "background")),
         };
         Assert.True(Contrast(text, background) >= 4.5, $"{name}: {text} on {background} = {Contrast(text, background):F2}");
@@ -153,13 +157,24 @@ public class PageStyleTests
     }
 
     [Fact]
-    public void AC07_reduced_motion()
+    public void AC05_states_and_reduced_motion()
     {
+        Assert.Contains("@keyframes spin", Css);
+        Assert.Contains("spin", RuleWith(".spinner")["animation"]);
+        var error = RuleWith(".message-error");
+        Assert.Equal("#8a1c1c", error["color"]);
+        Assert.Equal("#fdecea", error["background"]);
+        Assert.True(error.Declarations.ContainsKey("border-left"));
+        var ok = RuleWith(".banner-success");
+        Assert.Equal("#0b5d1e", ok["color"]);
+        Assert.Equal("#e7f4ea", ok["background"]);
+        Assert.DoesNotContain(TopRules, r => r.Selectors.Contains(".success"));
+
         var (outside, body) = SplitReducedMotion();
         var inside = ParseRules(body).Single();
-        Assert.Contains("button", inside.Selectors);
-        Assert.Contains(".button", inside.Selectors);
-        Assert.Equal("none", inside["transition"]);
+        Assert.Equal(new[] { "*", "*::before", "*::after" }, inside.Selectors);
+        Assert.Equal("none !important", inside["animation"]);
+        Assert.Equal("none !important", inside["transition"]);
 
         foreach (Match m in Regex.Matches(outside, @"transition\s*:\s*([^;}]+)"))
         {

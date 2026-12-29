@@ -5,12 +5,34 @@
   var dropArea = document.getElementById('drop-area');
   var resultRegion = document.getElementById('result');
   var latest = 0;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var ERROR_ICON = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z';
+  var CHECK_ICON = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8l-9 9z';
 
   function el(tag, text, className) {
     var node = document.createElement(tag);
     if (text !== undefined) { node.textContent = String(text); }
     if (className) { node.className = className; }
     return node;
+  }
+
+  function icon(pathData, className) {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    if (className) { svg.setAttribute('class', className); }
+    var path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', pathData);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function banner(className, iconPath, message) {
+    var box = el('div', undefined, className);
+    box.appendChild(icon(iconPath, 'state-icon'));
+    box.appendChild(el('span', message));
+    return box;
   }
 
   function summaryList(summary) {
@@ -52,12 +74,12 @@
 
   function render(result) {
     if (result.status !== 'checked') {
-      show([el('p', result.message)]);
+      show([banner('message-error', ERROR_ICON, result.message)]);
       return;
     }
     var nodes = [summaryList(result.summary)];
     if (result.errors.length === 0) {
-      nodes.push(el('p', result.message, 'success'));
+      nodes.push(banner('banner-success', CHECK_ICON, result.message));
     } else {
       nodes.push(errorTable(result.errors));
     }
@@ -70,16 +92,18 @@
     show([]);
     var check = InvoiceCsv.checkFile(file.name, file.size);
     if (!check.ok) {
-      show([el('p', check.message)]);
+      show([banner('message-error', ERROR_ICON, check.message)]);
       return;
     }
-    show([el('p', 'Checking file…')]);
+    var spinner = el('span', undefined, 'spinner');
+    spinner.setAttribute('aria-hidden', 'true');
+    show([spinner, el('p', 'Checking file…')]);
     var reader = new FileReader();
     reader.onload = function () {
       if (mine === latest) { render(InvoiceCsv.validateCsv(String(reader.result))); }
     };
     reader.onerror = function () {
-      if (mine === latest) { show([el('p', 'The file could not be read.')]); }
+      if (mine === latest) { show([banner('message-error', ERROR_ICON, 'The file could not be read.')]); }
     };
     reader.readAsText(file, 'utf-8');
   }
