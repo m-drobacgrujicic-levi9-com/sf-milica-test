@@ -169,4 +169,48 @@ public class PageStyleTests
             Assert.All(ms, v => Assert.True(v <= 150, m.Value));
         }
     }
+
+    private static readonly string Html = File.ReadAllText(RepoPaths.File("index.html"));
+
+    private const string SvgAttrs = @"<svg aria-hidden=""true"" focusable=""false""[^>]*>";
+
+    [Fact]
+    public void AC02_card_and_header()
+    {
+        var main = Regex.Match(Html, @"<main>(.*)</main>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Single(Regex.Matches(main, @"class=""card"""));
+        var header = Regex.Match(main, @"<header>(.*?)</header>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Matches(SvgAttrs, header);
+        Assert.Matches(@"<h1>Invoice CSV checker</h1>", header);
+        Assert.Contains("The file stays on this computer. It is checked in your browser and is never sent anywhere.", header);
+        Assert.Equal("#f4f6f9", Color("body", "background"));
+        Assert.Equal("#fff", Color(".card", "background"));
+    }
+
+    [Fact]
+    public void AC03_one_drop_zone()
+    {
+        Assert.Single(Regex.Matches(Html, @"id=""drop-area"""));
+        var zone = Regex.Match(Html, @"<div id=""drop-area""[^>]*>(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Matches(SvgAttrs, zone);
+        Assert.Contains("Drag your CSV here or", zone);
+        Assert.Matches(@"<label class=""button"" for=""file-input"">browse</label>", zone);
+        Assert.Matches(@"<p id=""file-limits"" class=""muted"">\.csv files only, up to 10 MB</p>", zone);
+        var input = Regex.Match(Html, @"<input\b[^>]*id=""file-input""[^>]*>").Value;
+        Assert.Contains("accept=\".csv\"", input);
+        Assert.Contains("aria-describedby=\"file-limits\"", input);
+        Assert.DoesNotContain("chooser", Html);
+        Assert.Single(Regex.Matches(Html, @"<input\b[^>]*type=""file"""));
+    }
+
+    [Fact]
+    public void AC04_drop_zone_and_focus_rules()
+    {
+        var over = RuleWith(".drop-area.over");
+        Assert.Equal("#0b4f9c", over["border-color"]);
+        Assert.Equal("#e6f0fb", over["background"]);
+        var focus = RuleWith("button:focus-visible", "input[type=\"file\"]:focus-visible + .button");
+        Assert.Equal("3px solid #0b4f9c", focus["outline"]);
+        Assert.Equal("2px", focus["outline-offset"]);
+    }
 }
