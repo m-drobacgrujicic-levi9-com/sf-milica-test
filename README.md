@@ -44,14 +44,13 @@ header row that stays visible while the table box scrolls. Colours and contrast 
 `tests/App.Tests/PageRenderTests.cs`, which run the page script against a small fake page (`tests/App.Tests/PageHarness.cs` and `tests/App.Tests/FakeDom.js`). The page has no
 inline styles and no SVG links, so the Content-Security-Policy does not block anything (`SourceScanTests`).
 
-Before a release a person runs two manual checks:
+The e2e suite (see "Run the e2e tests") covers the rest of the look and the flows. Before a release a person runs
+only the checks that stay manual:
 
-- **Style walk**: in Chrome, Edge and Firefox, at 1280 px and at 360 px width: drag the sample over the drop zone and away, scroll the table box, load the sample at 360 px, check each
-  state at 200 % zoom, and choose a generated 10 MB file (the result must show in under 5 s; with reduced motion on, the
-  spinner shows but does not turn).
-- **Accessibility check**: keyboard only (Tab to `browse`, Enter or Space opens the picker, choose the sample,
-  read the result), a screen reader that reads the result out, and a Lighthouse accessibility score of 100 on the start,
-  errors and success states.
+- **Browser look**: open the page in Edge and Firefox and look at each state (the suite runs Chromium only).
+- **Zoom**: check each state at 200 % zoom.
+- **Screen reader**: a screen reader reads the result out.
+- **Lighthouse**: an accessibility score of 100 on the start, errors and success states.
 
 ## Run the tests
 
@@ -63,6 +62,32 @@ dotnet test --nologo
 
 Run it in the repository root. The tests load the same `src/invoice-validator.js` that the page loads, in the Jint
 JavaScript engine.
+
+## Run the e2e tests
+
+The e2e tests drive the real page in Chromium. They need the .NET 8 SDK and a one-time browser install (network access
+is needed once):
+
+```
+dotnet build tests/App.E2ETests
+pwsh tests/App.E2ETests/bin/Debug/net8.0/playwright.ps1 install chromium
+```
+
+Then run:
+
+```
+dotnet test tests/App.E2ETests --nologo
+```
+
+The suite is not part of the root `dotnet test --nologo`. The tests serve the page from a small server that listens on
+127.0.0.1 only. When a test fails, its evidence is in `tests/App.E2ETests/TestResults/e2e/<test name>/`: `screenshot.png`
+and `trace.zip` (open the trace with `playwright.ps1 show-trace`).
+
+Flows covered: the start state; the browse button; dropping a file on the drop zone (drag over, leave, empty drop);
+file errors; the success state; the errors state with tiles, rule chips, rule badges and the table; a second file
+replacing the first (and the same sample twice); keyboard use of the browse button; a 360 px layout without sideways
+scroll; the sticky table header; reduced motion; a 10 MB file in under 5 s; the checking state and the latest file
+winning; a crafted CSV whose values stay text and show no page error; the sample opened from disk (`file://`).
 
 ## Timing check
 
@@ -80,4 +105,5 @@ dotnet test tests/App.PerfTests --nologo
 - `src/page.css`: the page styles
 - `samples/`: the sample CSV file
 - `tests/App.Tests`: the unit tests
+- `tests/App.E2ETests`: the e2e tests (Playwright, Chromium)
 - `tests/App.PerfTests`: the timing test
