@@ -34,10 +34,16 @@ public static class JsValidator
 
     public static List<string> RequiredColumns() => Call<List<string>>("REQUIRED_COLUMNS");
 
-    private static T Call<T>(string expression, params object[] args)
+    public static Engine NewEngine()
     {
         var engine = new Engine();
         engine.Execute(Script);
+        return engine;
+    }
+
+    private static T Call<T>(string expression, params object[] args)
+    {
+        var engine = NewEngine();
         if (args.Length > 0) engine.SetValue("a", args[0]);
         if (args.Length > 1) engine.SetValue("b", args[1]);
         var json = engine.Evaluate($"JSON.stringify(InvoiceCsv.{expression})").AsString();
