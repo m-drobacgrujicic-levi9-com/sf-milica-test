@@ -30,7 +30,7 @@
     var headRow = el('tr');
     ['Row', 'Invoice number', 'Rule', 'Message'].forEach(function (name) {
       var th = el('th', name);
-      th.scope = 'col';
+      th.setAttribute('scope', 'col');
       headRow.appendChild(th);
     });
     table.appendChild(el('thead')).appendChild(headRow);
