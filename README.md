@@ -41,16 +41,15 @@ The page is one card with a drop zone (drag a file over it, or press `browse`), 
 and a success state, then summary tiles, one rule chip per rule with its count, and an error table. The table has a
 header row that stays visible while the table box scrolls. Colours and contrast are checked by
 `tests/App.Tests/PageStyleTests.cs`; what the page renders in each state is checked by
-`tests/App.Tests/PageRenderTests.cs`, with the fake page in `tests/App.Tests/PageHarnessTests.cs`. The page has no
+`tests/App.Tests/PageRenderTests.cs`, which run the page script against a small fake page (`tests/App.Tests/PageHarness.cs` and `tests/App.Tests/FakeDom.js`). The page has no
 inline styles and no SVG links, so the Content-Security-Policy does not block anything (`SourceScanTests`).
 
-Before sign-off a person runs two manual checks:
+Before a release a person runs two manual checks:
 
-- **Style walk** (AC-13, NFR-01, NFR-02): in Chrome, Edge and Firefox, at 1280 px and at 360 px width, follow the steps of
-  the spec: drag the sample over the drop zone and away, scroll the table box, load the sample at 360 px, check each
+- **Style walk**: in Chrome, Edge and Firefox, at 1280 px and at 360 px width: drag the sample over the drop zone and away, scroll the table box, load the sample at 360 px, check each
   state at 200 % zoom, and choose a generated 10 MB file (the result must show in under 5 s; with reduced motion on, the
   spinner shows but does not turn).
-- **Accessibility check** (AC-12): keyboard only (Tab to `browse`, Enter or Space opens the picker, choose the sample,
+- **Accessibility check**: keyboard only (Tab to `browse`, Enter or Space opens the picker, choose the sample,
   read the result), a screen reader that reads the result out, and a Lighthouse accessibility score of 100 on the start,
   errors and success states.
 
