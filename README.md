@@ -21,8 +21,8 @@ No build and no install are needed.
 ## Try it with the sample
 
 1. Open the tool.
-2. Choose `samples/sample-invoices.csv` ("Choose CSV file" or drop it on the drop area).
-3. The expected result:
+2. Drop `samples/sample-invoices.csv` on the drop zone, or press `browse` and choose it.
+3. The expected result, shown as summary tiles and rule chips:
    - total rows: 14
    - valid rows: 6
    - rows with errors: 8
@@ -37,10 +37,22 @@ No build and no install are needed.
 
 ## Look
 
-The call to action ("Choose CSV file") is orange; headings and the keyboard focus outline are blue. Colours and
-contrast are checked by `tests/App.Tests/PageStyleTests.cs`. Before sign-off a person runs two manual checks: the
-"style walk" (button look, hover, focus, disabled state, blue heading, in Chrome, Edge and Firefox) and the
-"accessibility check" (keyboard only use and a Lighthouse accessibility score of 100 on the start and errors states).
+The page is one card with a drop zone (drag a file over it, or press `browse`), a checking state, a file error state
+and a success state, then summary tiles, one rule chip per rule with its count, and an error table. The table has a
+header row that stays visible while the table box scrolls. Colours and contrast are checked by
+`tests/App.Tests/PageStyleTests.cs`; what the page renders in each state is checked by
+`tests/App.Tests/PageRenderTests.cs`, with the fake page in `tests/App.Tests/PageHarnessTests.cs`. The page has no
+inline styles and no SVG links, so the Content-Security-Policy does not block anything (`SourceScanTests`).
+
+Before sign-off a person runs two manual checks:
+
+- **Style walk** (AC-13, NFR-01, NFR-02): in Chrome, Edge and Firefox, at 1280 px and at 360 px width, follow the steps of
+  the spec: drag the sample over the drop zone and away, scroll the table box, load the sample at 360 px, check each
+  state at 200 % zoom, and choose a generated 10 MB file (the result must show in under 5 s; with reduced motion on, the
+  spinner shows but does not turn).
+- **Accessibility check** (AC-12): keyboard only (Tab to `browse`, Enter or Space opens the picker, choose the sample,
+  read the result), a screen reader that reads the result out, and a Lighthouse accessibility score of 100 on the start,
+  errors and success states.
 
 ## Run the tests
 
