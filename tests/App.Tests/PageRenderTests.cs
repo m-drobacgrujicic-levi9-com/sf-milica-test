@@ -72,6 +72,37 @@ public class PageRenderTests
     }
 
     [Fact]
+    public void AC09_error_table_for_sample()
+    {
+        var page = new PageHarness();
+        var text = File.ReadAllText(SamplePath);
+        page.Choose("sample-invoices.csv", text.Length, text);
+        page.FinishRead(0, text);
+
+        var wrap = Assert.Single(page.Result().ByClass("table-wrap"));
+        var table = Assert.Single(wrap.ByTag("table"));
+        var heads = table.ByTag("th").ToList();
+        Assert.Equal(new[] { "Row", "Invoice number", "Rule", "Message" }, heads.Select(h => h.Text));
+        Assert.All(heads, h => Assert.Equal("col", h.Attrs["scope"]));
+
+        var expected = JsValidator.ValidateCsv(text).Errors;
+        var rows = Assert.Single(table.ByTag("tbody")).Children;
+        Assert.Equal(10, rows.Count);
+        Assert.Equal((5, 14), (expected.First().Row, expected.Last().Row));
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var cells = rows[i].Children;
+            Assert.Equal(expected[i].Row.ToString(), cells[0].Text);
+            Assert.Equal(expected[i].InvoiceNumber, cells[1].Text);
+            Assert.Equal(expected[i].Message, cells[3].Text);
+            var badge = Assert.Single(cells[2].ByClass("rule-badge"));
+            Assert.Equal("span", badge.Tag);
+            Assert.Equal(expected[i].Rule, badge.Text);
+            Assert.Empty(cells[2].ByTag("svg"));
+        }
+    }
+
+    [Fact]
     public void AC04_drop_without_file_changes_nothing()
     {
         var page = new PageHarness();

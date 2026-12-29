@@ -74,7 +74,11 @@
     var body = el('tbody');
     errors.forEach(function (e) {
       var tr = el('tr');
-      [e.row, e.invoiceNumber, e.rule, e.message].forEach(function (v) { tr.appendChild(el('td', v)); });
+      [e.row, e.invoiceNumber, e.rule, e.message].forEach(function (v, i) {
+        var td = i === 2 ? el('td') : el('td', v);
+        if (i === 2) { td.appendChild(el('span', v, 'rule-badge')); }
+        tr.appendChild(td);
+      });
       body.appendChild(tr);
     });
     table.appendChild(body);

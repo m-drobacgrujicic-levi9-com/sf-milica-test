@@ -33,10 +33,12 @@ button:focus-visible, input[type="file"]:focus-visible + .button { outline: 3px 
 .message-error { display: flex; gap: 0.5rem; align-items: center; padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 600; color: #8a1c1c; background: #fdecea; border-left: 4px solid #8a1c1c; }
 .banner-success { display: flex; gap: 0.5rem; align-items: center; padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 600; color: #0b5d1e; background: #e7f4ea; border-left: 4px solid #0b5d1e; }
 .state-icon { width: 1.5rem; height: 1.5rem; flex: none; fill: currentColor; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow: auto; max-height: 70vh; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #767676; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-th { background: #e6f0fb; }
+th { position: sticky; top: 0; background: #e6f0fb; }
+tbody tr:nth-child(even) { background: #f6f8fb; }
+.rule-badge { display: inline-block; color: #0b4f9c; background: #e6f0fb; border: 1px solid #0b4f9c; border-radius: 0.25rem; padding: 0 0.4rem; font-weight: 600; }
 @media (max-width: 40rem) {
   th, td { padding: 0.3rem; font-size: 0.9rem; }
 }
