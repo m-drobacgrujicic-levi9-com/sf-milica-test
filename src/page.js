@@ -35,15 +35,30 @@
     return box;
   }
 
-  function summaryList(summary) {
-    var list = el('ul', undefined, 'summary');
-    list.appendChild(el('li', 'Total rows: ' + summary.totalRows));
-    list.appendChild(el('li', 'Valid rows: ' + summary.validRows));
-    list.appendChild(el('li', 'Rows with errors: ' + summary.rowsWithErrors));
+  function tile(kind, label, value) {
+    var box = el('div', undefined, 'tile tile-' + kind);
+    box.appendChild(el('span', label, 'tile-label'));
+    box.appendChild(el('span', value, 'tile-value'));
+    return box;
+  }
+
+  function summaryTiles(summary) {
+    var tiles = el('div', undefined, 'tiles');
+    tiles.appendChild(tile('total', 'Total rows', summary.totalRows));
+    tiles.appendChild(tile('valid', 'Valid rows', summary.validRows));
+    tiles.appendChild(tile('errors', 'Rows with errors', summary.rowsWithErrors));
+    return tiles;
+  }
+
+  function ruleChips(summary) {
+    var chips = el('div', undefined, 'rule-chips');
     InvoiceCsv.RULES.forEach(function (rule) {
-      list.appendChild(el('li', rule + ': ' + summary.perRule[rule]));
+      var chip = el('span', undefined, 'rule-chip');
+      chip.appendChild(el('span', rule, 'rule-chip-name'));
+      chip.appendChild(el('span', summary.perRule[rule], 'rule-chip-count'));
+      chips.appendChild(chip);
     });
-    return list;
+    return chips;
   }
 
   function errorTable(errors) {
@@ -77,7 +92,7 @@
       show([banner('message-error', ERROR_ICON, result.message)]);
       return;
     }
-    var nodes = [summaryList(result.summary)];
+    var nodes = [summaryTiles(result.summary), ruleChips(result.summary)];
     if (result.errors.length === 0) {
       nodes.push(banner('banner-success', CHECK_ICON, result.message));
     } else {

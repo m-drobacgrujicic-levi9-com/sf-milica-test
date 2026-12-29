@@ -26,6 +26,49 @@ public class PageRenderTests
 
         page.FinishRead(0, text);
         Assert.NotEmpty(page.Result().ByTag("table"));
+        AssertTiles(page.Result(), "14", "6", "8");
+    }
+
+    private static void AssertTiles(Node result, string total, string valid, string errors)
+    {
+        var tiles = Assert.Single(result.ByClass("tiles"));
+        Assert.Equal(new[] { "tile tile-total", "tile tile-valid", "tile tile-errors" },
+            tiles.Children.Select(t => t.ClassName));
+        Assert.Equal(new[] { "Total rows", "Valid rows", "Rows with errors" },
+            tiles.Children.Select(t => Assert.Single(t.ByClass("tile-label")).Text));
+        Assert.Equal(new[] { total, valid, errors },
+            tiles.Children.Select(t => Assert.Single(t.ByClass("tile-value")).Text));
+        Assert.Empty(result.ByTag("ul"));
+        Assert.Empty(result.ByClass("summary"));
+    }
+
+    private static void AssertChips(Node result, params string[] counts)
+    {
+        var chips = Assert.Single(result.ByClass("rule-chips")).Children;
+        Assert.All(chips, c => Assert.Equal("rule-chip", c.ClassName));
+        Assert.Equal(JsValidator.Rules(), chips.Select(c => Assert.Single(c.ByClass("rule-chip-name")).Text));
+        Assert.Equal(counts, chips.Select(c => Assert.Single(c.ByClass("rule-chip-count")).Text));
+    }
+
+    [Fact]
+    public void AC07_tiles_and_chips_for_sample()
+    {
+        var page = new PageHarness();
+        var text = File.ReadAllText(SamplePath);
+        page.Choose("sample-invoices.csv", text.Length, text);
+        page.FinishRead(0, text);
+        AssertTiles(page.Result(), "14", "6", "8");
+        AssertChips(page.Result(), "3", "2", "3", "1", "1");
+    }
+
+    [Fact]
+    public void AC07_zero_chips_for_valid_file()
+    {
+        var page = new PageHarness();
+        page.Choose("v.csv", ThreeValid.Length, ThreeValid);
+        page.FinishRead(0, ThreeValid);
+        AssertTiles(page.Result(), "3", "3", "0");
+        AssertChips(page.Result(), "0", "0", "0", "0", "0");
     }
 
     [Fact]
@@ -151,6 +194,7 @@ public class PageRenderTests
             default:
                 page.FinishRead(0, content);
                 AssertBanner(page.Result(), "All 3 rows are valid.");
+                AssertTiles(page.Result(), "3", "3", "0");
                 break;
         }
     }
@@ -168,7 +212,7 @@ public class PageRenderTests
         page.FinishRead(1, ThreeValid);
         var result = page.Result();
         AssertBanner(result, "All 3 rows are valid.");
-        Assert.DoesNotContain("Total rows: 14", result.Text);
+        AssertTiles(result, "3", "3", "0");
     }
 
     [Fact]
