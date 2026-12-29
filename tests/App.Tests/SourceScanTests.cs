@@ -90,4 +90,46 @@ public class SourceScanTests
         Assert.DoesNotContain("@font-face", css, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("url(", css, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static readonly Regex SvgBlock = new(@"<svg\b.*?</svg>|<svg\b[^>]*>.*\z", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+    private static readonly Regex LinkAttribute = new(@"\bhref\s*=", RegexOptions.IgnoreCase);
+
+    // AC-11: what the CSP (style-src 'self') blocks, and what would load something into an SVG.
+    private static List<string> InlineStyleAndSvgLinkProblems(string html, string js)
+    {
+        var problems = new List<string>();
+        if (Regex.IsMatch(html, @"<style\b", RegexOptions.IgnoreCase)) problems.Add("html: <style");
+        if (Regex.IsMatch(html, @"\bstyle\s*=", RegexOptions.IgnoreCase)) problems.Add("html: style=");
+        if (Regex.IsMatch(js, @"setAttribute\(\s*(['""])style\1")) problems.Add("js: setAttribute('style'");
+        if (js.Contains(".style.", StringComparison.Ordinal)) problems.Add("js: .style.");
+        if (SvgBlock.Matches(html).Any(m => LinkAttribute.IsMatch(m.Value))) problems.Add("html: href= in svg");
+        if (LinkAttribute.IsMatch(js)) problems.Add("js: href=");
+        return problems;
+    }
+
+    [Fact]
+    public void AC11_no_inline_style_or_svg_links()
+    {
+        var html = File.ReadAllText(RepoPaths.File("index.html"));
+        var js = File.ReadAllText(RepoPaths.File("src", "page.js"));
+        Assert.Empty(InlineStyleAndSvgLinkProblems(html, js));
+    }
+
+    [Theory]
+    [InlineData("<svg style=\"color:red\">", "", "html: style=")]
+    [InlineData("<style>.x{}</style>", "", "html: <style")]
+    [InlineData("<svg><use href=\"https://icons.example/x.svg#up\"/></svg>", "", "html: href= in svg")]
+    [InlineData("<svg><use xlink:href=\"#up\"/></svg>", "", "html: href= in svg")]
+    [InlineData("", "node.setAttribute('style', 'width:1px')", "js: setAttribute('style'")]
+    [InlineData("", "node.setAttribute(\"style\", 'width:1px')", "js: setAttribute('style'")]
+    [InlineData("", "node.style.width = '1px'", "js: .style.")]
+    [InlineData("", "s = '<use href=\"#a\"/>'", "js: href=")]
+    public void AC11_scan_catches_examples(string html, string js, string expected) =>
+        Assert.Contains(expected, InlineStyleAndSvgLinkProblems(html, js));
+
+    [Fact]
+    public void AC11_scan_passes_clean_svg_and_link_outside_svg() =>
+        Assert.Empty(InlineStyleAndSvgLinkProblems(
+            "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\"><path d=\"M0 0\" fill=\"currentColor\"/></svg><link rel=\"stylesheet\" href=\"src/page.css\">",
+            "node.className = 'x';"));
 }
