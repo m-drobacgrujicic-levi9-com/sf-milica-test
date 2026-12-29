@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice CSV checker</title>
+<style>
+/* Look taken from the project (no DESIGN.md exists):
+   body: src/page.css:2 (system-ui, #1a1a1a, margin 0, line-height 1.5); page background #f4f6f9 and .card #fff from the spec AC-02
+   menu: none in the project (single page, no header menu or footer: index.html:10-24)
+   links: none on the page; :focus-visible outline src/page.css:15 (3px solid #0b4f9c, offset 2px)
+   buttons: src/page.css:4-6 (.button #b35900 / #fff, hover #8f4700, disabled #d9d9d9/#595959, radius 0.5rem, min-height 2.75rem)
+   form fields: src/page.css:8-9 (visually hidden file input, label.button as the control, focus ring on the label)
+   tables: src/page.css:19-22 (collapse, th #e6f0fb, cell padding 0.4rem 0.6rem, narrow screen padding); zebra #f6f8fb, sticky th, badge from spec AC-08
+   panels: .drop-area src/page.css:12-13 (dashed border, .over #e6f0fb / #0b4f9c); .card, tiles, chips, message, banner colours from spec AC-05, AC-08, AC-10 */
+:root { color-scheme: light; }
+body { font-family: system-ui, Arial, sans-serif; color: #1a1a1a; background: #f4f6f9; margin: 0; line-height: 1.5; }
+main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+.card { background: #fff; border-radius: 0.5rem; padding: 1rem; border: 1px solid #d9dee5; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-bottom: 1rem; }
+header svg { width: 2rem; height: 2rem; color: #0b4f9c; flex: none; }
+h1 { color: #0b4f9c; margin: 0; font-size: 1.6rem; }
+.muted { color: #4a4a4a; margin: 0; }
+header .muted { flex-basis: 100%; }
+button, .button { display: inline-block; padding: 0.6rem 1.2rem; min-height: 2.75rem; border: 0; border-radius: 0.5rem; font: inherit; font-weight: 600; background: #b35900; color: #fff; cursor: pointer; transition: background-color 150ms; box-sizing: border-box; }
+button:hover, .button:hover { background: #8f4700; color: #fff; }
+.button { min-height: 0; padding: 0.3rem 1rem; margin-left: 0.4rem; }
+input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+:focus-visible, input[type="file"]:focus-visible + .button { outline: 3px solid #0b4f9c; outline-offset: 2px; }
+.drop-area { position: relative; padding: 2rem 1rem; border: 2px dashed #555; border-radius: 4px; text-align: center; }
+.drop-area.over { background: #e6f0fb; border-color: #0b4f9c; }
+.drop-area svg { width: 2.5rem; height: 2.5rem; color: #0b4f9c; display: block; margin: 0 auto 0.5rem; }
+.drop-area p { margin: 0.25rem 0; }
+#result { margin-top: 1.5rem; }
+#result:empty { margin: 0; }
+.checking { display: flex; align-items: center; gap: 0.75rem; }
+.spinner { width: 1.25rem; height: 1.25rem; border: 3px solid #e6f0fb; border-top-color: #0b4f9c; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.message-error, .banner-success { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.75rem 1rem; border-radius: 4px; margin: 0; }
+.message-error { color: #8a1c1c; background: #fdecea; border-left: 4px solid #8a1c1c; }
+.banner-success { color: #0b5d1e; background: #e7f4ea; border-left: 4px solid #0b5d1e; font-weight: 600; margin-top: 1rem; }
+.message-error svg, .banner-success svg { width: 1.4rem; height: 1.4rem; flex: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
+.tile, .rule-chip { background: #fff; border: 1px solid #767676; border-radius: 0.5rem; }
+.tile { padding: 0.75rem 1rem; }
+.tile-label { display: block; color: #4a4a4a; }
+.tile-value { display: block; font-size: 2rem; font-weight: 700; line-height: 1.2; color: #1a1a1a; }
+.tile-valid .tile-value { color: #0b5d1e; }
+.tile-errors .tile-value { color: #b00020; }
+.rule-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+.rule-chip { display: inline-flex; gap: 0.5rem; padding: 0.25rem 0.75rem; border-radius: 1rem; }
+.rule-chip-count { font-weight: 700; color: #1a1a1a; }
+.table-wrap { overflow: auto; max-height: 70vh; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #767676; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { position: sticky; top: 0; background: #e6f0fb; }
+tbody tr:nth-child(even) { background: #f6f8fb; }
+.rule-badge { display: inline-block; color: #0b4f9c; background: #e6f0fb; border: 1px solid #0b4f9c; border-radius: 4px; padding: 0 0.4rem; font-size: 0.9rem; }
+@media (max-width: 40rem) { th, td { padding: 0.3rem; font-size: 0.9rem; } main { padding: 0.5rem; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* review bar (not part of the product) */
+.review { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1rem; background: #1a1a1a; }
+.review button { background: #fff; color: #1a1a1a; min-height: 2.75rem; padding: 0.3rem 0.9rem; }
+.review button:hover { background: #e6f0fb; color: #1a1a1a; }
+.review button[aria-pressed="true"] { background: #e6f0fb; outline: 3px solid #fff; }
+.review :focus-visible { outline-color: #fff; }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review bar">
+  <button type="button" data-screen="Invoice CSV checker" data-state="start" aria-pressed="true">Invoice CSV checker: start</button>
+  <button type="button" data-screen="Invoice CSV checker" data-state="drag-over" aria-pressed="false">Invoice CSV checker: drag-over</button>
+  <button type="button" data-screen="Invoice CSV checker" data-state="checking" aria-pressed="false">Invoice CSV checker: checking</button>
+  <button type="button" data-screen="Invoice CSV checker" data-state="errors" aria-pressed="false">Invoice CSV checker: errors</button>
+  <button type="button" data-screen="Invoice CSV checker" data-state="success" aria-pressed="false">Invoice CSV checker: success</button>
+  <button type="button" data-screen="Invoice CSV checker" data-state="file error" aria-pressed="false">Invoice CSV checker: file error</button>
+</nav>
+<main>
+  <div class="card">
+    <header>
+      <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 2h8l6 6v14H6zm7 1.5V9h5.5zM8 12h8v1.5H8zm0 3h8v1.5H8zm0 3h5v1.5H8z" fill="currentColor"/></svg>
+      <h1>Invoice CSV checker</h1>
+      <p class="muted">The file stays on this computer. It is checked in your browser and is never sent anywhere.</p>
+    </header>
+    <div id="drop-area" class="drop-area">
+      <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 16V7.8l-3 3L6.6 9.4 12 4l5.4 5.4-1.4 1.4-3-3V16zM5 20v-5h2v3h10v-3h2v5z" fill="currentColor"/></svg>
+      <p>Drag your CSV here or<input type="file" id="file-input" accept=".csv" aria-describedby="file-limits"><label class="button" for="file-input">browse</label></p>
+      <p id="file-limits" class="muted">.csv files only, up to 10 MB</p>
+    </div>
+    <div id="result" aria-live="polite"></div>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var NS = 'http:' + '//www.w3.org/2000/svg';
+  var RULES = ['Required field', 'Duplicate invoice number', 'Date format', 'Numeric value', 'Totals check'];
+  var ERRORS = [
+    [5, 'INV-1004', 2, "Date '2024-02-30' is not a valid date in YYYY-MM-DD format."],
+    [7, 'INV-1006', 0, "Required field 'vendor' is empty."],
+    [8, 'INV-1007', 2, "Date '15/02/2024' is not a valid date in YYYY-MM-DD format."],
+    [9, 'INV-1008', 3, "Value 'abc' in column 'net' is not a valid number."],
+    [11, 'INV-1010', 1, "Invoice number 'INV-1010' also appears in row 12."],
+    [12, 'INV-1010', 1, "Invoice number 'INV-1010' also appears in row 11."],
+    [13, 'INV-1011', 4, 'net + vat = 1452.00 but total is 1500.00 (difference 48.00, allowed 0.01).'],
+    [14, 'INV-1012', 0, "Required field 'vendor' is empty."],
+    [14, 'INV-1012', 0, "Required field 'total' is empty."],
+    [14, 'INV-1012', 2, "Date '2024-13-01' is not a valid date in YYYY-MM-DD format."]
+  ];
+  var ICON_WARN = 'M12 2 1 21h22zm-1 7h2v6h-2zm0 8h2v2h-2z';
+  var ICON_OK = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8z';
+  var drop = document.getElementById('drop-area');
+  var input = document.getElementById('file-input');
+  var result = document.getElementById('result');
+  var bar = document.querySelectorAll('.review button');
+  var timer = 0;
+
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text !== undefined) n.textContent = String(text);
+    if (cls) n.className = cls;
+    return n;
+  }
+  function icon(path) {
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false'); s.setAttribute('viewBox', '0 0 24 24');
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', path); p.setAttribute('fill', 'currentColor');
+    s.appendChild(p);
+    return s;
+  }
+  function message(cls, path, text) {
+    var box = el('p', undefined, cls);
+    box.appendChild(icon(path));
+    box.appendChild(el('span', text));
+    return box;
+  }
+  function summary(total, valid, bad, counts) {
+    var tiles = el('div', undefined, 'tiles');
+    [['tile-total', 'Total rows', total], ['tile-valid', 'Valid rows', valid], ['tile-errors', 'Rows with errors', bad]].forEach(function (t) {
+      var tile = el('div', undefined, 'tile ' + t[0]);
+      tile.appendChild(el('span', t[1], 'tile-label'));
+      tile.appendChild(el('span', t[2], 'tile-value'));
+      tiles.appendChild(tile);
+    });
+    var chips = el('div', undefined, 'rule-chips');
+    RULES.forEach(function (r, i) {
+      var c = el('div', undefined, 'rule-chip');
+      c.appendChild(el('span', r, 'rule-chip-name'));
+      c.appendChild(el('span', counts[i], 'rule-chip-count'));
+      chips.appendChild(c);
+    });
+    return [tiles, chips];
+  }
+  function table() {
+    var wrap = el('div', undefined, 'table-wrap');
+    var t = el('table'), hr = el('tr');
+    ['Row', 'Invoice number', 'Rule', 'Message'].forEach(function (h) {
+      var th = el('th', h); th.setAttribute('scope', 'col'); hr.appendChild(th);
+    });
+    t.appendChild(el('thead')).appendChild(hr);
+    var body = el('tbody');
+    ERRORS.forEach(function (e) {
+      var tr = el('tr');
+      tr.appendChild(el('td', e[0])); tr.appendChild(el('td', e[1]));
+      var rule = el('td'); rule.appendChild(el('span', RULES[e[2]], 'rule-badge')); tr.appendChild(rule);
+      tr.appendChild(el('td', e[3]));
+      body.appendChild(tr);
+    });
+    t.appendChild(body); wrap.appendChild(t);
+    return wrap;
+  }
+  function show(nodes) {
+    result.textContent = '';
+    nodes.forEach(function (n) { result.appendChild(n); });
+  }
+
+  var states = {
+    'start': function () { show([]); },
+    'drag-over': function () { show([]); drop.classList.add('over'); },
+    'checking': function () {
+      var box = el('div', undefined, 'checking');
+      var sp = el('span', undefined, 'spinner'); sp.setAttribute('aria-hidden', 'true');
+      box.appendChild(sp); box.appendChild(el('p', 'Checking file…'));
+      show([box]);
+    },
+    'errors': function () { show(summary(14, 6, 8, [3, 2, 3, 1, 1]).concat([table()])); },
+    'success': function () {
+      show(summary(3, 3, 0, [0, 0, 0, 0, 0]).concat([message('banner-success', ICON_OK, 'All 3 rows are valid.')]));
+    },
+    'file error': function () { show([message('message-error', ICON_WARN, 'Only .csv files can be checked.')]); }
+  };
+
+  function setState(name) {
+    clearTimeout(timer);
+    drop.classList.remove('over');
+    states[name]();
+    bar.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-state') === name)); });
+  }
+  bar.forEach(function (b) { b.addEventListener('click', function () { setState(b.getAttribute('data-state')); }); });
+
+  // The main path: choosing or dropping a file shows "checking", then the sample result; a non-.csv file gives the file error.
+  function handle(file) {
+    if (!/\.csv$/i.test(file.name)) { setState('file error'); return; }
+    setState('checking');
+    timer = setTimeout(function () { setState('errors'); }, 1200);
+  }
+  input.addEventListener('change', function () {
+    if (input.files.length > 0) handle(input.files[0]);
+    input.value = '';
+  });
+  drop.addEventListener('dragover', function (ev) { ev.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+  drop.addEventListener('drop', function (ev) {
+    ev.preventDefault(); drop.classList.remove('over');
+    if (ev.dataTransfer.files.length > 0) handle(ev.dataTransfer.files[0]);
+  });
+}());
+</script>
+</body>
+</html>

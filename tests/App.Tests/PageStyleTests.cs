@@ -15,20 +15,24 @@ public class PageStyleTests
 
     private const string ReducedMotion = "@media (prefers-reduced-motion: reduce)";
 
-    private static (string Outside, string MediaBody) SplitReducedMotion()
+    // Cuts the at-rule that starts with `header` out of css; returns the rest and the block body.
+    private static (string Outside, string Body) SplitAtRule(string css, string header)
     {
-        var start = Css.IndexOf(ReducedMotion, StringComparison.Ordinal);
-        Assert.True(start >= 0, "reduced-motion block missing");
-        var open = Css.IndexOf('{', start);
+        var start = css.IndexOf(header, StringComparison.Ordinal);
+        Assert.True(start >= 0, header + " block missing");
+        var open = css.IndexOf('{', start);
         var depth = 0;
         var i = open;
         do
         {
-            depth += Css[i] == '{' ? 1 : Css[i] == '}' ? -1 : 0;
+            depth += css[i] == '{' ? 1 : css[i] == '}' ? -1 : 0;
             i++;
         } while (depth > 0);
-        return (Css.Remove(start, i - start), Css.Substring(open + 1, i - open - 2));
+        return (css.Remove(start, i - start), css.Substring(open + 1, i - open - 2));
     }
+
+    private static (string Outside, string MediaBody) SplitReducedMotion() =>
+        SplitAtRule(SplitAtRule(Css, "@keyframes spin").Outside, ReducedMotion);
 
     private static List<Rule> ParseRules(string css) =>
         Regex.Matches(css, @"([^{}@]+)\{([^{}]*)\}").Select(m => new Rule(
@@ -104,42 +108,59 @@ public class PageStyleTests
         Assert.True(TopRules.IndexOf(disabled) > TopRules.IndexOf(hover), "disabled rule must come after hover rule");
     }
 
+    private static (string Text, string Background) Pair(string name)
+    {
+        var body = Color("body", "color");
+        var page = Color("body", "background");
+        var card = Color(".card", "background");
+        return name switch
+        {
+            "button" => (Color("button", "color"), Color("button", "background")),
+            "button hover" => (Color("button:hover", "color"), Color("button:hover", "background")),
+            "button disabled" => (Color("button:disabled", "color"), Color("button:disabled", "background")),
+            "body on page" => (body, page),
+            "body on card" => (body, card),
+            "tile number on card" => (Color(".tile-value", "color"), card),
+            "chip number on card" => (Color(".rule-chip-count", "color"), card),
+            "h1 on card" => (Color("h1", "color"), card),
+            "muted on card" => (Color(".muted", "color"), card),
+            "drop area dragging" => (body, Color(".drop-area.over", "background")),
+            "error message" => (Color(".message-error", "color"), Color(".message-error", "background")),
+            "success banner" => (Color(".banner-success", "color"), Color(".banner-success", "background")),
+            "valid number" => (Color(".tile-valid .tile-value", "color"), Color(".tile", "background")),
+            "errors number" => (Color(".tile-errors .tile-value", "color"), Color(".tile", "background")),
+            "th" => (body, Color("th", "background")),
+            "zebra row" => (body, Color("tbody tr:nth-child(even)", "background")),
+            "rule badge" => (Color(".rule-badge", "color"), Color(".rule-badge", "background")),
+            _ => throw new ArgumentException(name),
+        };
+    }
+
     public static IEnumerable<object[]> Pairs() => new[]
     {
-        new object[] { "button", "button" },
-        new object[] { "button hover", "button:hover" },
-        new object[] { "button disabled", "button:disabled" },
-        new object[] { "h1", "h1" },
-        new object[] { "body", "body" },
-        new object[] { "th", "th" },
-        new object[] { "drop area dragging", ".drop-area.over" },
-        new object[] { "success", ".success" },
-    };
+        "button", "button hover", "button disabled", "body on page", "body on card", "tile number on card",
+        "chip number on card", "h1 on card", "muted on card", "drop area dragging", "error message",
+        "success banner", "valid number", "errors number", "th", "zebra row", "rule badge",
+    }.Select(n => new object[] { n });
 
     [Theory]
     [MemberData(nameof(Pairs))]
-    public void AC03_colour_pairs_reach_contrast(string name, string selector)
+    public void AC10_colour_pairs_reach_contrast(string name)
     {
-        var page = Color("body", "background");
-        var (text, background) = selector switch
-        {
-            "h1" => (Color("h1", "color"), page),
-            "th" => (Color("body", "color"), Color("th", "background")),
-            ".drop-area.over" => (Color("body", "color"), Color(".drop-area.over", "background")),
-            ".success" => (Color(".success", "color"), page),
-            _ => (Color(selector, "color"), Color(selector, "background")),
-        };
+        var (text, background) = Pair(name);
         Assert.True(Contrast(text, background) >= 4.5, $"{name}: {text} on {background} = {Contrast(text, background):F2}");
     }
 
     [Fact]
-    public void AC03_focus_outline_reaches_3_to_1()
+    public void AC10_focus_outline_reaches_3_to_1()
     {
-        var page = Color("body", "background");
-        foreach (var selector in new[] { ":focus-visible", "button:focus-visible" })
+        foreach (var background in new[] { Color(".card", "background"), Color("body", "background") })
         {
-            var colour = Regex.Match(Color(selector, "outline"), "#[0-9a-fA-F]{3,6}").Value;
-            Assert.True(Contrast(colour, page) >= 3.0, selector);
+            foreach (var selector in new[] { ":focus-visible", "button:focus-visible" })
+            {
+                var colour = Regex.Match(Color(selector, "outline"), "#[0-9a-fA-F]{3,6}").Value;
+                Assert.True(Contrast(colour, background) >= 3.0, selector + " on " + background);
+            }
         }
     }
 
@@ -150,16 +171,28 @@ public class PageStyleTests
         var lighter = Math.Round(Contrast("#ffffff", "#c25e00"), 2);
         Assert.Equal(4.29, lighter);
         Assert.True(lighter < 4.5);
+        Assert.Equal(4.54, Math.Round(Contrast("#767676", "#ffffff"), 2));
     }
 
     [Fact]
-    public void AC07_reduced_motion()
+    public void AC05_states_and_reduced_motion()
     {
+        Assert.Contains("@keyframes spin", Css);
+        Assert.Contains("spin", RuleWith(".spinner")["animation"]);
+        var error = RuleWith(".message-error");
+        Assert.Equal("#8a1c1c", error["color"]);
+        Assert.Equal("#fdecea", error["background"]);
+        Assert.True(error.Declarations.ContainsKey("border-left"));
+        var ok = RuleWith(".banner-success");
+        Assert.Equal("#0b5d1e", ok["color"]);
+        Assert.Equal("#e7f4ea", ok["background"]);
+        Assert.DoesNotContain(TopRules, r => r.Selectors.Contains(".success"));
+
         var (outside, body) = SplitReducedMotion();
         var inside = ParseRules(body).Single();
-        Assert.Contains("button", inside.Selectors);
-        Assert.Contains(".button", inside.Selectors);
-        Assert.Equal("none", inside["transition"]);
+        Assert.Equal(new[] { "*", "*::before", "*::after" }, inside.Selectors);
+        Assert.Equal("none !important", inside["animation"]);
+        Assert.Equal("none !important", inside["transition"]);
 
         foreach (Match m in Regex.Matches(outside, @"transition\s*:\s*([^;}]+)"))
         {
@@ -168,5 +201,86 @@ public class PageStyleTests
                     * (t.Groups[2].Value == "s" ? 1000 : 1));
             Assert.All(ms, v => Assert.True(v <= 150, m.Value));
         }
+    }
+
+    private static readonly string Html = File.ReadAllText(RepoPaths.File("index.html"));
+
+    private const string SvgAttrs = @"<svg aria-hidden=""true"" focusable=""false""[^>]*>";
+
+    [Fact]
+    public void AC02_card_and_header()
+    {
+        var main = Regex.Match(Html, @"<main>(.*)</main>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Single(Regex.Matches(main, @"class=""card"""));
+        var header = Regex.Match(main, @"<header>(.*?)</header>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Matches(SvgAttrs, header);
+        Assert.Matches(@"<h1>Invoice CSV checker</h1>", header);
+        Assert.Contains("The file stays on this computer. It is checked in your browser and is never sent anywhere.", header);
+        Assert.Equal("#f4f6f9", Color("body", "background"));
+        Assert.Equal("#fff", Color(".card", "background"));
+    }
+
+    [Fact]
+    public void AC03_one_drop_zone()
+    {
+        Assert.Single(Regex.Matches(Html, @"id=""drop-area"""));
+        var zone = Regex.Match(Html, @"<div id=""drop-area""[^>]*>(.*?)</div>", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Matches(SvgAttrs, zone);
+        Assert.Contains("Drag your CSV here or", zone);
+        Assert.Matches(@"<label class=""button"" for=""file-input"">browse</label>", zone);
+        Assert.Matches(@"<p id=""file-limits"" class=""muted"">\.csv files only, up to 10 MB</p>", zone);
+        var input = Regex.Match(Html, @"<input\b[^>]*id=""file-input""[^>]*>").Value;
+        Assert.Contains("accept=\".csv\"", input);
+        Assert.Contains("aria-describedby=\"file-limits\"", input);
+        Assert.DoesNotContain("chooser", Html);
+        Assert.Single(Regex.Matches(Html, @"<input\b[^>]*type=""file"""));
+    }
+
+    [Fact]
+    public void AC04_drop_zone_and_focus_rules()
+    {
+        var over = RuleWith(".drop-area.over");
+        Assert.Equal("#0b4f9c", over["border-color"]);
+        Assert.Equal("#e6f0fb", over["background"]);
+        var focus = RuleWith("button:focus-visible", "input[type=\"file\"]:focus-visible + .button");
+        Assert.Equal("3px solid #0b4f9c", focus["outline"]);
+        Assert.Equal("2px", focus["outline-offset"]);
+    }
+
+    [Fact]
+    public void AC08_tile_and_chip_colours()
+    {
+        foreach (var selector in new[] { ".tile", ".rule-chip" })
+        {
+            var rule = RuleWith(selector, selector == ".tile" ? ".rule-chip" : ".tile");
+            Assert.Equal("#fff", rule["background"]);
+            Assert.StartsWith("1px solid", rule["border"]);
+        }
+        Assert.Equal("#1a1a1a", Color(".tile-value", "color"));
+        Assert.Equal("#1a1a1a", Color(".rule-chip-count", "color"));
+        Assert.Equal("#0b5d1e", Color(".tile-valid .tile-value", "color"));
+        Assert.Equal("#b00020", Color(".tile-errors .tile-value", "color"));
+        Assert.Contains("flex-wrap: wrap", Css);
+        Assert.DoesNotContain(TopRules, r => r.Selectors.Contains(".summary"));
+        foreach (var colour in new[] { "#1a1a1a", "#0b5d1e", "#b00020" })
+        {
+            Assert.True(Contrast(colour, "#fff") >= 4.5, colour);
+        }
+    }
+
+    [Fact]
+    public void AC08_table_colours()
+    {
+        Assert.Equal("#f6f8fb", Color("tbody tr:nth-child(even)", "background"));
+        Assert.Equal("sticky", Color("th", "position"));
+        Assert.Equal("0", Color("th", "top"));
+        Assert.Equal("#e6f0fb", Color("th", "background"));
+        var wrap = RuleWith(".table-wrap");
+        Assert.Equal("auto", wrap["overflow"]);
+        Assert.Equal("70vh", wrap["max-height"]);
+        var badge = RuleWith(".rule-badge");
+        Assert.Equal("#0b4f9c", badge["color"]);
+        Assert.Equal("#e6f0fb", badge["background"]);
+        Assert.Equal("1px solid #0b4f9c", badge["border"]);
     }
 }

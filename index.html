@@ -9,16 +9,21 @@
 </head>
 <body>
   <main>
-    <h1>Invoice CSV checker</h1>
-    <p>The file stays on this computer. It is checked in your browser and is never sent anywhere.</p>
-    <div class="chooser">
-      <div>
-        <input type="file" id="file-input" accept=".csv">
-        <label class="button" for="file-input">Choose CSV file</label>
+    <div class="card">
+      <header>
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 2h8l6 6v14H6zm7 1.5V9h5.5zM8 12h8v1.5H8zm0 3h8v1.5H8zm0 3h5v1.5H8z" fill="currentColor"/></svg>
+        <div>
+          <h1>Invoice CSV checker</h1>
+          <p class="muted">The file stays on this computer. It is checked in your browser and is never sent anywhere.</p>
+        </div>
+      </header>
+      <div id="drop-area" class="drop-area">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 16V7.8l-3 3L6.6 9.4 12 4l5.4 5.4-1.4 1.4-3-3V16zM5 20v-5h2v3h10v-3h2v5z" fill="currentColor"/></svg>
+        <p>Drag your CSV here or <input type="file" id="file-input" accept=".csv" aria-describedby="file-limits"><label class="button" for="file-input">browse</label></p>
+        <p id="file-limits" class="muted">.csv files only, up to 10 MB</p>
       </div>
-      <div id="drop-area" class="drop-area">Or drop a CSV file here</div>
+      <div id="result" aria-live="polite"></div>
     </div>
-    <div id="result" aria-live="polite"></div>
   </main>
   <script src="src/invoice-validator.js"></script>
   <script src="src/page.js"></script>
