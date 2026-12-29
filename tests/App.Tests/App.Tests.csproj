@@ -22,4 +22,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\App.E2ETests\PageServer.cs" Link="PageServer.cs" />
+  </ItemGroup>
+
 </Project>
